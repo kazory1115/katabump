@@ -377,37 +377,52 @@ async function attemptTurnstileCdp(page) {
 
                 // --- Cloudflare Turnstile Bypass for Login ---
                 console.log('   >> 正在登录前检查 Turnstile (使用 CDP 绕过)...');
-                let cdpClickResult = false;
-                for (let findAttempt = 0; findAttempt < 15; findAttempt++) {
-                    cdpClickResult = await attemptTurnstileCdp(page);
-                    if (cdpClickResult) break;
-                    await page.waitForTimeout(1000);
-                }
+                // let cdpClickResult = false;
+                // for (let findAttempt = 0; findAttempt < 15; findAttempt++) {
+                //     cdpClickResult = await attemptTurnstileCdp(page);
+                //     if (cdpClickResult) break;
+                //     await page.waitForTimeout(1000);
+                // }
 
-                if (cdpClickResult) {
-                    console.log('   >> 登录 CDP 点击生效。正在等待最多 10秒 Cloudflare 成功标志...');
-                    for (let waitSec = 0; waitSec < 10; waitSec++) {
-                        const frames = page.frames();
-                        let isSuccess = false;
-                        for (const f of frames) {
-                            if (f.url().includes('cloudflare')) {
-                                try {
-                                    if (await f.getByText('Success!', { exact: false }).isVisible({ timeout: 500 })) {
-                                        isSuccess = true;
-                                        break;
-                                    }
-                                } catch (e) { }
-                            }
-                        }
-                        if (isSuccess) {
-                            console.log('   >> 登录前 Turnstile 验证成功。');
-                            break;
-                        }
+                // if (cdpClickResult) {
+                //     console.log('   >> 登录 CDP 点击生效。正在等待最多 10秒 Cloudflare 成功标志...');
+                //     for (let waitSec = 0; waitSec < 10; waitSec++) {
+                //         const frames = page.frames();
+                //         let isSuccess = false;
+                //         for (const f of frames) {
+                //             if (f.url().includes('cloudflare')) {
+                //                 try {
+                //                     if (await f.getByText('Success!', { exact: false }).isVisible({ timeout: 500 })) {
+                //                         isSuccess = true;
+                //                         break;
+                //                     }
+                //                 } catch (e) { }
+                //             }
+                //         }
+                //         if (isSuccess) {
+                //             console.log('   >> 登录前 Turnstile 验证成功。');
+                //             break;
+                //         }
+                //         await page.waitForTimeout(1000);
+                //     }
+                // } else {
+                //     console.log('   >> 登录前未检测到或未点击 Turnstile，继续操作...');
+                // }
+                let tokenOk = false;
+                for (let round = 0; round < 4 && !tokenOk; round++) {
+                    const clicked = await attemptTurnstileCdp(page);
+                    console.log(`   >> Turnstile 第 ${round + 1} 輪點擊: ${clicked}`);
+                    for (let waitSec = 0; waitSec < 8; waitSec++) {
+                        const tokenLen = await page.evaluate(() => {
+                            const el = document.querySelector('input[name="cf-turnstile-response"]');
+                            return el ? el.value.length : -1;
+                        }).catch(() => -1);
+                        console.log(`   >> token 長度: ${tokenLen}`);
+                        if (tokenLen > 20) { tokenOk = true; break; }
                         await page.waitForTimeout(1000);
                     }
-                } else {
-                    console.log('   >> 登录前未检测到或未点击 Turnstile，继续操作...');
                 }
+                console.log(`   >> Turnstile token 取得: ${tokenOk}`);
                 // --------------------------------------------
 
                 await page.getByRole('button', { name: 'Login', exact: true }).click();
