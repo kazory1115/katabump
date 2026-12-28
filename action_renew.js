@@ -430,6 +430,9 @@ async function attemptTurnstileCdp(page) {
                 console.log('登录错误:', e.message);
             }
 
+            console.log('當前網址:', page.url());
+            try { await page.screenshot({ path: 'screenshots/debug.png', fullPage: true }); } catch (e) {}
+            
             console.log('正在寻找 "See" 链接...');
             try {
                 await page.getByRole('link', { name: 'See' }).first().waitFor({ timeout: 15000 });
